@@ -20,6 +20,7 @@ from app.services.digital_archive import DigitalArchiveService
 from app.services.cooperation import CooperationService
 from app.services.rights import RightsService
 from app.services.annual_report import AnnualReportService
+from app.services.tour_dispatch import TourDispatchService
 
 SERVICES: dict[str, BaseModuleService] = {
     "heritage_item": HeritageItemService(),
@@ -40,8 +41,26 @@ SERVICES: dict[str, BaseModuleService] = {
     "cooperation": CooperationService(),
     "rights": RightsService(),
     "annual_report": AnnualReportService(),
+    "tour_dispatch": TourDispatchService(),
+}
+
+# 巡演签派清册的历史/别名 key：统一分派到 tour_dispatch 服务与同一份清册数据。
+MODULE_ALIASES: dict[str, str] = {
+    "tour_roster": "tour_dispatch",
+    "tour_registry": "tour_dispatch",
+    "tour_schedule": "tour_dispatch",
+    "tour_itinerary": "tour_dispatch",
+    "tour_dispatch_roster": "tour_dispatch",
+    "dispatch_roster": "tour_dispatch",
+    "tour_sign_dispatch": "tour_dispatch",
+    "tour_signoff": "tour_dispatch",
 }
 
 
 def service_for(module: str) -> BaseModuleService | None:
-    return SERVICES.get(module)
+    service = SERVICES.get(module)
+    if service is None:
+        canonical = MODULE_ALIASES.get(module)
+        if canonical:
+            return SERVICES[canonical]
+    return service

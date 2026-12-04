@@ -75,7 +75,26 @@
         <h3>登记{{ meta.entity }}</h3>
         <label v-for="field in meta.fields" :key="field" class="create-field">
           <span>{{ field }}</span>
-          <input v-model="createValues[field]" :data-testid="`create-${field}`" :required="meta.fields.slice(0, 3).includes(field)" />
+          <input
+            v-if="!isRequisitionField(field)"
+            v-model="createValues[field]"
+            :data-testid="`create-${field}`"
+            :required="meta.fields.slice(0, 3).includes(field)"
+          />
+          <select
+            v-else
+            v-model="createValues[field]"
+            class="requisition-select"
+            data-testid="create-清册场次ID"
+          >
+            <option value="">不领用清册场次（普通合作协议）</option>
+            <option v-for="session in requisitionOptions" :key="String(session.id)" :value="String(session.id)">
+              #{{ session.id }}｜{{ session.场次编号 }}｜文件第{{ session.文件行号 }}行｜{{ session.举办时间 }}｜{{ session.status }}
+            </option>
+          </select>
+          <small v-if="isRequisitionField(field)" class="field-hint">
+            签订协议时将领用巡演签派清册的一条合法场次；留空则按普通合作协议签订。
+          </small>
         </label>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
@@ -103,6 +122,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import { listValidSessions, type TourRow } from '@/api/tour-dispatch'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +135,21 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const requisitionOptions = ref<TourRow[]>([])
+
+function isRequisitionField(field: string): boolean {
+  return meta.key === 'cooperation' && field === '清册场次ID'
+}
+
+async function loadRequisitionOptions() {
+  if (meta.key !== 'cooperation') return
+  try {
+    const payload = await listValidSessions()
+    requisitionOptions.value = payload.items.filter((item) => item.可领用)
+  } catch {
+    requisitionOptions.value = []
+  }
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -148,6 +183,7 @@ function openCreate() {
   createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
   errorMessage.value = ''
   showCreate.value = true
+  void loadRequisitionOptions()
 }
 
 async function submitCreate() {
@@ -192,3 +228,22 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.requisition-select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #9eafa4;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  background: #fff;
+}
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+</style>

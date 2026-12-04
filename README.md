@@ -11,7 +11,8 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/TourDispatchView.vue   巡演签派清册专用工作台（导入预览/同场办结）
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -56,6 +57,7 @@ npm run dev
 | 传习所 | `workshop` | 传习场所 | 场所名称、依托单位、学员容量 |
 | 授徒记录 | `training` | 授徒台账 | 师傅姓名、徒弟姓名、传授技艺 |
 | 展演活动 | `exhibition` | 活动方案 | 活动名称、展演形式、举办时间 |
+| 巡演签派清册 | `tour_dispatch` | 签派场次 | 行程文件行号、举办时间、重复场次、出处、承接结论 |
 | 田野调查 | `survey` | 调查报告 | 调查地点、调查对象、发现内容 |
 | 濒危评估 | `endangerment` | 评估档案 | 评估项目、濒危等级、评估依据 |
 | 专项经费 | `funding` | 经费拨付 | 拨款项目、拨付金额、用途说明 |
@@ -75,3 +77,29 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 巡演签派清册（`tour_dispatch`）
+
+巡演统筹从合作方行程文件（CSV/JSON 文本或结构化行）导入一组场次，合作交流逐场确认承接。
+专用接口（同时保留 `/api/tour_roster` 等别名 key 分派到同一清册）：
+
+- `POST /api/tour_dispatch/import/preview`：导入预览，逐行返回 `文件行号`、`举办时间`、
+  `时间合法`、`重复场次`、`符合合作范围` 与原申请匹配；非法时间保留原行号。
+- `POST /api/tour_dispatch/import`：确认导入并 upsert；同一文件+行号（或同文件同场次同时间、
+  同出处）再导入时识别原申请；已送签/办结行保留原时间与接收方。
+- `POST /api/tour_dispatch/{id}/dispatch`（或通用动作 `送签`）：合法行送合作方签派。
+- `POST /api/tour_dispatch/{id}/accept`，body `{"resolution":"original"|"rescheduled"}`
+  （或通用动作 `原地办结` / `改期办结` / `确认承接`）：同场只能在一个日期签派；
+  采纳行分别进入 `原地办结`（统筹继续原场地搭建）或 `改期办结`（合作方依新场次安排运输），
+  同场另一行转 `未签` 并写入实际原因与原行号，两张行程的出处始终保留。
+- `POST /api/tour_dispatch/{id}/correct-time`（或动作 `更正时间` + `remark`）：更正非法时间，
+  原文件行号与出处不变。
+- `GET /api/tour_dispatch/session-groups`：按场次分组，返回 `continue_original_setup`
+  与搭建决定；`GET /api/tour_dispatch/valid-sessions`：合作协议可领用的合法场次。
+- `POST /api/cooperation/{id}/requisition` 或合作协议 `values.清册场次ID`（也兼容
+  `tour_dispatch_id` 等命名）：签订协议（动作 `签订协议`）时校验并领用一条合法场次，
+  清册行回写 `领用协议ID/编号`；不带清册引用的普通合作协议保持原流程。
+
+前端入口：侧边栏「巡演签派清册」→ `/tour_dispatch`（`TourDispatchView.vue`），
+合作交流登记弹窗中的「清册场次ID」下拉直接来自合法场次清单。
+

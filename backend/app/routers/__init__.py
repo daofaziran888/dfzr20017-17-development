@@ -1,6 +1,8 @@
 """业务路由汇总：所有模块共用一套资源路由，由领域服务完成分派。"""
 from __future__ import annotations
 
-from app.routers import resource, business
+from app.routers import business, resource, tour
 
-ROUTERS = [business, resource]
+# tour 路由含 /api/tour_dispatch/<子路径> 的专用接口，必须先于通用资源路由注册，
+# 否则 /api/tour_dispatch/session-groups 会被 /api/{module}/{entry_id} 抢先匹配。
+ROUTERS = [business, tour, resource]
